@@ -1,0 +1,62 @@
+appId: com.automation.playwrightdesktop
+productName: Playwright Automations Desktop
+copyright: Copyright © 2026 Automation Platform Team
+
+directories:
+  output: release/${version}
+  buildResources: build
+
+files:
+  - out/**
+  - "!**/*.map"
+  - package.json
+
+# Bundled-browser profile (default): ship a pinned Playwright Chromium for
+# zero-dependency offline installs. BUILD_SLIM=true instead relies on the
+# system Chrome/Edge at runtime and produces much smaller artifacts.
+extraResources:
+  - from: ${PLAYWRIGHT_BROWSERS_PATH:-browsers}
+    to: browsers
+    filter:
+      - "**/*"
+
+asar: true
+asarUnpack:
+  - "**/*.node"
+
+win:
+  target:
+    - nsis
+    - portable
+  icon: build/icon.ico
+  signingHashAlgorithms:
+    - sha256
+  # Authenticode: set CSC_LINK / CSC_KEY_PASSWORD in CI secrets.
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+
+mac:
+  target: dmg
+  # electron-builder auto-detects build/icon.png (>=512px) when no .icns is set.
+  category: public.app-category.developer-tools
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  notarize: true
+  # Apple notarization: APPLE_ID / APPLE_APP_SPECIFIC_PASSWORD / APPLE_TEAM_ID.
+
+linux:
+  target:
+    - AppImage
+    - deb
+  icon: build/icon.png
+  category: Development
+  # GPG signing via ENABLE_GPG_SIGN=1 + GPG key in CI.
+
+publish:
+  provider: generic
+  url: https://updates.example.com/playwright-automations-desktop
+  channel: stable

@@ -1,0 +1,190 @@
+name: build-desktop
+
+# Run on every PR and branch push; tags starting with "v" additionally
+# trigger the signed release job at the bottom.
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      build_slim:
+        description: 'BUILD_SLIM: skip bundling Playwright browsers (smaller, faster installers)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # required for the release job (softprops/action-gh-release)
+
+concurrency:
+  group: build-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # 1. Test — lint, typecheck, all four suites, SBOM + dependency audit
+  # ---------------------------------------------------------------------------
+  test:
+    name: Test (ubuntu-latest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests (pure core, no browser)
+        run: npm run test:unit
+
+      - name: Security tests (policy, secrets, audit chain)
+        run: npm run test:security
+
+      - name: Chaos tests (fault injection)
+        run: npm run test:chaos
+
+      # Integration e2e needs a real Chromium. Install it via Playwright into
+      # the default registry path, then point CHROME_PATH at the binary so the
+      # suites' availability guard finds it (they skip cleanly without one).
+      - name: Install Chromium for integration e2e
+        run: |
+          npx playwright install chromium
+          echo "CHROME_PATH=$(find ~/.cache/ms-playwright -type f -name chrome -path '*chrom*/chrome-linux*' | head -n1)" >> "$GITHUB_ENV"
+
+      - name: Integration tests (fixture server + real browser e2e)
+        run: npm run test:integration
+
+      - name: Generate SBOM (Syft, SPDX JSON)
+        uses: anchore/sbom-action@v0
+        with:
+          format: spdx-json
+          artifact-name: sbom.spdx.json
+
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: sbom.spdx.json
+          if-no-files-found: error
+
+      - name: Dependency audit (fail on high or above)
+        run: npm audit --audit-level=high
+
+  # ---------------------------------------------------------------------------
+  # 2. Build — electron-builder installers per OS (signing only when secrets
+  #    are configured; PLAYWRIGHT_BROWSERS_PATH=0 bundles the browser for the
+  #    full profile, BUILD_SLIM skips it for slim builds)
+  # ---------------------------------------------------------------------------
+  build:
+    name: Build (${{ matrix.os }})
+    needs: test
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+        include:
+          - os: windows-latest
+            builder_args: --win nsis portable
+          - os: macos-latest
+            builder_args: --mac dmg
+          - os: ubuntu-latest
+            builder_args: --linux AppImage deb
+    env:
+      # Bundle the Playwright Chromium INSIDE node_modules so packaged apps
+      # ship a working browser (the "full profile"). Set BUILD_SLIM=true to
+      # skip this and produce much smaller installers instead.
+      PLAYWRIGHT_BROWSERS_PATH: 0
+      BUILD_SLIM: ${{ github.event.inputs.build_slim == 'true' }}
+      # Code signing (skipped automatically when the secrets are absent —
+      # electron-builder falls back to unsigned artifacts).
+      ENABLE_SIGNING: ${{ secrets.CSC_LINK != '' }}
+      CSC_LINK: ${{ secrets.CSC_LINK }}
+      CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+      CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.CSC_LINK != '' }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Full profile only: download Chromium into node_modules (respecting
+      # PLAYWRIGHT_BROWSERS_PATH=0) so electron-builder packs it with the app.
+      - name: Bundle Chromium (full profile)
+        if: env.BUILD_SLIM != 'true'
+        run: npx playwright install chromium
+
+      - name: Build app (electron-vite)
+        run: npm run build
+
+      - name: Package installers (electron-builder)
+        run: npx electron-builder ${{ matrix.builder_args }}
+        env:
+          EP_GITHUB_OAUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.os }}
+          path: |
+            release/*.exe
+            release/*.dmg
+            release/*.AppImage
+            release/*.deb
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------------------
+  # 3. Release — tags v* only, gated by the manual-approval "release" env
+  # ---------------------------------------------------------------------------
+  release:
+    name: Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment: release # manual approval gate (configured in repo settings)
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download installers
+        uses: actions/download-artifact@v4
+        with:
+          pattern: installers-*
+          merge-multiple: true
+          path: dist
+
+      - name: Download SBOM
+        uses: actions/download-artifact@v4
+        with:
+          name: sbom
+          path: dist
+
+      - name: Create GitHub release with installers + SBOM
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          generate_release_notes: true
+          files: |
+            dist/*.exe
+            dist/*.dmg
+            dist/*.AppImage
+            dist/*.deb
+            dist/sbom.spdx.json

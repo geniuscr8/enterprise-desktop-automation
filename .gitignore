@@ -1,0 +1,12 @@
+node_modules/
+out/
+release/
+*.tsbuildinfo
+browsers/
+test-results/
+*.log
+.DS_Store
+.env
+config/tenants/*/config.json
+config/tenants/*/versions/
+audit/*.jsonl

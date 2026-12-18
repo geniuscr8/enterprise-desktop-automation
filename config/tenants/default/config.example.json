@@ -1,0 +1,76 @@
+{
+  "tenantId": "default",
+  "projectName": "Playwright Captures",
+  "baseUrl": "http://localhost:3000",
+  "outputDir": "screenshots",
+  "viewport": { "width": 1440, "height": 900 },
+  "deviceScaleFactor": 1,
+  "fullPage": true,
+  "imageType": "jpeg",
+  "imageQuality": 92,
+  "pageDelayMs": 600,
+  "scrollPauseMs": 120,
+  "navTimeoutMs": 60000,
+  "waitUntil": "load",
+  "health": {
+    "retries": 10,
+    "retryMs": 3000,
+    "timeoutMs": 5000
+  },
+  "video": {
+    "enabled": false,
+    "size": { "width": 1440, "height": 900 }
+  },
+  "videoFileNames": {},
+  "groups": {
+    "public": {
+      "routes": [
+        { "path": "/login", "name": "00-login", "captureBeforeLogin": true },
+        { "path": "/", "name": "01-home" },
+        { "path": "/about", "name": "02-about" }
+      ]
+    },
+    "admin": {
+      "auth": {
+        "loginPath": "/login",
+        "registerPath": "/register",
+        "successUrlContains": "/account",
+        "emailEnv": "ADMIN_EMAIL",
+        "passwordEnv": "ADMIN_PASSWORD",
+        "autoRegister": false
+      },
+      "routes": [
+        { "path": "/admin", "name": "10-admin" },
+        { "discoverFrom": "/listing", "linkSelector": "a.item", "limit": 3, "name": "20-items" }
+      ]
+    }
+  },
+  "api": {
+    "title": "API CRUD smoke test",
+    "basePath": "/api/v1",
+    "allowMutation": true,
+    "reportDir": "test-results/logs",
+    "login": {
+      "path": "/login",
+      "emailEnv": "API_EMAIL",
+      "passwordEnv": "API_PASSWORD",
+      "tokenField": "token"
+    },
+    "checks": [
+      { "name": "Health endpoint", "method": "GET", "path": "/health", "expectStatus": [200] }
+    ],
+    "resources": [
+      {
+        "name": "categories",
+        "path": "/admin/categories",
+        "expectListArray": true,
+        "payload": { "name": "Category {{ts}}" },
+        "updatePayload": { "name": "Category updated {{ts}}" },
+        "updateMethod": "PUT",
+        "cleanup": true
+      }
+    ],
+    "logoutPath": "/logout",
+    "checkAfterLogoutPath": "/admin/categories"
+  }
+}

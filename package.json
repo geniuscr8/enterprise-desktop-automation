@@ -1,0 +1,49 @@
+{
+  "name": "playwright-automations-desktop",
+  "version": "1.0.0",
+  "description": "Unified standalone & enterprise desktop automation platform: Playwright engine in a hardened Electron shell with React UI, secrets vault, policy enforcement, audit trail, bounded orchestration, telemetry and signed multi-OS installers.",
+  "type": "module",
+  "main": "out/main/index.js",
+  "author": "Automation Platform Team",
+  "license": "MIT",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "lint": "eslint src",
+    "test:unit": "vitest run test/unit",
+    "test:integration": "vitest run test/integration",
+    "test:security": "vitest run test/security",
+    "test:chaos": "vitest run test/chaos",
+    "test": "npm run test:unit && npm run test:integration && npm run test:security && npm run test:chaos",
+    "package:win": "npm run build && electron-builder --win nsis portable",
+    "package:mac": "npm run build && electron-builder --mac dmg",
+    "package:linux": "npm run build && electron-builder --linux AppImage deb"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1",
+    "playwright-core": "^1.49.1"
+  },
+  "optionalDependencies": {
+    "playwright": "^1.49.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "electron-updater": "^6.3.9",
+    "electron-vite": "^2.3.0",
+    "eslint": "^9.17.0",
+    "postcss": "^8.4.49",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.18.2",
+    "vitest": "^2.1.8"
+  }
+}

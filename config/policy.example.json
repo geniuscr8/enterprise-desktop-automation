@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "domains": {
+    "allow": ["localhost", "127.0.0.1", "*.example.test"],
+    "deny": ["*.internal.corp"]
+  },
+  "maxConcurrentBrowsers": 4,
+  "capture": {
+    "video": true,
+    "screenshots": true
+  },
+  "roles": {
+    "Admin": [
+      "run:screenshots",
+      "run:videos",
+      "run:api",
+      "manage:tenants",
+      "manage:policy",
+      "manage:secrets",
+      "view:reports",
+      "view:audit"
+    ],
+    "Operator": [
+      "run:screenshots",
+      "run:videos",
+      "run:api",
+      "view:reports"
+    ],
+    "Viewer": [
+      "view:reports"
+    ]
+  },
+  "maxRuntimeMinutes": 60
+}
