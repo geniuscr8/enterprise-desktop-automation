@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Unified standalone & enterprise desktop automation platform: Playwright engine in a hardened Electron shell with React UI, secrets vault, policy enforcement, audit trail, bounded orchestration, telemetry and signed multi-OS installers.",
   "type": "module",
-  "main": "out/main/index.js",
+  "main": "out/main/main.js",
   "author": "Automation Platform Team",
   "license": "MIT",
   "scripts": {
