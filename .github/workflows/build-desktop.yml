@@ -68,8 +68,12 @@ jobs:
       - name: Generate SBOM (Syft, SPDX JSON)
         uses: anchore/sbom-action@v0
         with:
+          path: .
           format: spdx-json
           artifact-name: sbom.spdx.json
+          # The action uploads its own artifact, but the release job consumes
+          # the file from OUR upload step below, so write it to the workspace.
+          output-file: sbom.spdx.json
 
       - name: Upload SBOM artifact
         uses: actions/upload-artifact@v4
