@@ -4,7 +4,10 @@
   "description": "Unified standalone & enterprise desktop automation platform: Playwright engine in a hardened Electron shell with React UI, secrets vault, policy enforcement, audit trail, bounded orchestration, telemetry and signed multi-OS installers.",
   "type": "module",
   "main": "out/main/main.js",
-  "author": "Automation Platform Team",
+  "author": {
+    "name": "Automation Platform Team",
+    "email": "geniuscr8@users.noreply.github.com"
+  },
   "license": "MIT",
   "scripts": {
     "dev": "electron-vite dev",

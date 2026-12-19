@@ -20,6 +20,14 @@ import type { RunnerController } from './runnerController';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
+// Packaged builds ship a Playwright browser under resources/browsers
+// (electron-builder extraResources). Point Playwright at it unless the
+// user/operator overrides the location explicitly.
+if (app.isPackaged && !process.env.PLAYWRIGHT_BROWSERS_PATH) {
+  const bundledBrowsers = join(process.resourcesPath, 'browsers');
+  if (existsSync(bundledBrowsers)) process.env.PLAYWRIGHT_BROWSERS_PATH = bundledBrowsers;
+}
+
 const CSP = [
   "default-src 'self'",
   "script-src 'self'",

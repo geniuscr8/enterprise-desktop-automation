@@ -14,8 +14,11 @@ files:
 # Bundled-browser profile (default): ship a pinned Playwright Chromium for
 # zero-dependency offline installs. BUILD_SLIM=true instead relies on the
 # system Chrome/Edge at runtime and produces much smaller artifacts.
+# CI installs Chromium into ./browsers (PLAYWRIGHT_BROWSERS_PATH) before
+# packaging; src/desktop/main.ts points Playwright at resources/browsers at
+# runtime. In slim builds the directory is empty and nothing is bundled.
 extraResources:
-  - from: ${PLAYWRIGHT_BROWSERS_PATH:-browsers}
+  - from: browsers
     to: browsers
     filter:
       - "**/*"
@@ -45,8 +48,9 @@ mac:
   hardenedRuntime: true
   gatekeeperAssess: false
   entitlements: build/entitlements.mac.plist
-  notarize: true
-  # Apple notarization: APPLE_ID / APPLE_APP_SPECIFIC_PASSWORD / APPLE_TEAM_ID.
+  # Enable once signing credentials exist: pass -c.mac.notarize=true in CI
+  # with APPLE_ID / APPLE_APP_SPECIFIC_PASSWORD / APPLE_TEAM_ID set.
+  notarize: false
 
 linux:
   target:

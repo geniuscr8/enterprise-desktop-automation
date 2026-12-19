@@ -109,10 +109,9 @@ jobs:
           - os: ubuntu-latest
             builder_args: --linux AppImage deb
     env:
-      # Bundle the Playwright Chromium INSIDE node_modules so packaged apps
-      # ship a working browser (the "full profile"). Set BUILD_SLIM=true to
-      # skip this and produce much smaller installers instead.
-      PLAYWRIGHT_BROWSERS_PATH: 0
+      # Full profile (default): Chromium is installed into ./browsers and
+      # shipped via extraResources; main.ts points Playwright at it at
+      # runtime. BUILD_SLIM=true skips it for much smaller installers.
       BUILD_SLIM: ${{ github.event.inputs.build_slim == 'true' }}
       # Code signing (skipped automatically when the secrets are absent —
       # electron-builder falls back to unsigned artifacts).
@@ -134,10 +133,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Full profile only: download Chromium into node_modules (respecting
-      # PLAYWRIGHT_BROWSERS_PATH=0) so electron-builder packs it with the app.
+      # extraResources needs ./browsers to exist even for slim builds.
+      - name: Prepare bundled Chromium directory
+        run: node -e "require('node:fs').mkdirSync('browsers',{recursive:true})"
+
+      # Full profile only: Chromium lands in ./browsers so electron-builder
+      # packs it under resources/browsers (main.ts points Playwright there).
       - name: Bundle Chromium (full profile)
         if: env.BUILD_SLIM != 'true'
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/browsers
         run: npx playwright install chromium
 
       - name: Build app (electron-vite)
@@ -152,11 +157,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: installers-${{ matrix.os }}
+          # electron-builder writes to release/${version}/ (directories.output).
           path: |
-            release/*.exe
-            release/*.dmg
-            release/*.AppImage
-            release/*.deb
+            release/**/*.exe
+            release/**/*.dmg
+            release/**/*.AppImage
+            release/**/*.deb
           if-no-files-found: error
 
   # ---------------------------------------------------------------------------
