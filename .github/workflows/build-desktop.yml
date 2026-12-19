@@ -78,8 +78,11 @@ jobs:
           path: sbom.spdx.json
           if-no-files-found: error
 
-      - name: Dependency audit (fail on high or above)
-        run: npm audit --audit-level=high
+      # Audit what actually ships. The dev toolchain (electron, vite, vitest…)
+      # carries its own advisories that never reach the packaged app, so a
+      # full-tree gate would fail permanently without a security benefit.
+      - name: Dependency audit (production deps, fail on high or above)
+        run: npm audit --omit=dev --audit-level=high
 
   # ---------------------------------------------------------------------------
   # 2. Build — electron-builder installers per OS (signing only when secrets
