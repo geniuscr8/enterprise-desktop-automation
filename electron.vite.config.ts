@@ -21,7 +21,11 @@ export default defineConfig({
   preload: {
     build: {
       outDir: 'out/preload',
-      lib: { entry: resolve(__dirname, 'src/desktop/preload.ts') },
+      lib: {
+        entry: resolve(__dirname, 'src/desktop/preload.ts'),
+        formats: ['cjs'],
+        fileName: 'preload.cjs',
+      },
       rollupOptions: { external: ['electron'] },
     },
     resolve: {

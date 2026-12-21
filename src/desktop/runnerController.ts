@@ -1,7 +1,7 @@
 /**
  * Desktop wiring hub (src/desktop/runnerController.ts)
  *
- * Composes platform (logger/telemetry/license), security (policy/audit/
+ * Composes platform (logger/telemetry), security (policy/audit/
  * secrets), orchestrator (queue/pool) and Playwright adapters, then registers
  * every `IpcChannel` handler from ../shared/ipc. Heavy singletons are built
  * lazily on the first IPC call so importing this module stays cheap.
@@ -9,14 +9,13 @@
  * Every handler catches its own errors and resolves with a structured
  * `{ error }` payload instead of rejecting across the bridge.
  */
-import { ipcMain, safeStorage } from 'electron';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { ipcMain, safeStorage, shell } from 'electron';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { extname, join, resolve as resolvePath } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { Dirent } from 'node:fs';
 import { Logger } from '../platform/logger';
 import { Telemetry } from '../platform/telemetry';
-import { LicenseClient } from '../platform/licenseClient';
 import { AuditLogger } from '../security/auditLog';
 import { loadPolicy, PolicyEngine } from '../security/policyEngine';
 import { SafeStorageSecretsStore, createSecretResolver } from '../security/secretsStore';
@@ -37,7 +36,7 @@ import type { CaptureDriver, RunnerContext, StorageDriver } from '../core/driver
 import { runApiCrud } from '../core/apiCrudRunner';
 import { runScreenshots } from '../core/screenshotRunner';
 import { runVideos } from '../core/videoRecorder';
-import type { ConfigVersionInfo, HealthcheckReport, IpcChannel, LicenseStatus } from '../shared/ipc';
+import type { AppInfo, AppLocation, BrowserInfo, ConfigVersionInfo, HealthcheckReport, IpcChannel } from '../shared/ipc';
 import type { RunStartRequest, RunStatusUpdate, SecretsStatus } from '../shared/ipc';
 
 /** The controller's public surface used by main.ts. */
@@ -58,10 +57,24 @@ export interface RunnerControllerOptions {
   appRoot: string;
   userDataDir: string;
   logsDir: string;
+  /** Path to the installed application (holds the bundled `config` templates). */
+  appPath: string;
+  /** electron's `process.resourcesPath`, where bundled browsers are unpacked. */
+  resourcesPath: string;
+  appVersion: string;
 }
 
 const ACTOR = 'local-user';
-const SECRET_KEYS = ['USER_EMAIL', 'USER_PASSWORD', 'PW_EMAIL', 'PW_PASSWORD', 'ADMIN_EMAIL', 'ADMIN_PASSWORD'];
+const SECRET_KEYS = [
+  'USER_EMAIL',
+  'USER_PASSWORD',
+  'PW_EMAIL',
+  'PW_PASSWORD',
+  'ADMIN_EMAIL',
+  'ADMIN_PASSWORD',
+  'API_EMAIL',
+  'API_PASSWORD',
+];
 const MAX_TRACKED_RUNS = 50;
 const MAX_GALLERY_DEPTH = 4;
 
@@ -89,18 +102,6 @@ function tenantIdOf(payload: unknown): string {
   if (typeof payload === 'string' && payload) return payload;
   const id = str(asRecord(payload).tenantId);
   return id || 'default';
-}
-
-function decodePem(raw: string | undefined): string | undefined {
-  const trimmed = raw?.trim();
-  if (!trimmed) return undefined;
-  if (trimmed.includes('-----BEGIN')) return trimmed;
-  try {
-    const decoded = Buffer.from(trimmed, 'base64').toString('utf8');
-    return decoded.includes('-----BEGIN') ? decoded : undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 function parseRunStart(payload: unknown): RunStartRequest {
@@ -191,7 +192,6 @@ class DefaultRunnerController implements RunnerController {
   #queue: JobQueue | null = null;
   #pool: WorkerPool | null = null;
   #browser: PwBrowserManager | null = null;
-  #license: LicenseClient = new LicenseClient();
 
   #sender: { send(channel: string, payload: unknown): void } | null = null;
   #activeRunId: string | null = null;
@@ -220,7 +220,6 @@ class DefaultRunnerController implements RunnerController {
     this.#register('config:revert', (p) => this.#onConfigRevert(p));
     this.#register('gallery:list', (p) => this.#onGalleryList(p));
     this.#register('healthcheck', () => this.#onHealthcheck());
-    this.#register('license:status', () => this.#onLicenseStatus());
     this.#register('audit:export', (p) => this.#onAuditExport(p));
     this.#register('logs:subscribe', () => this.#logger.recent(200));
     this.#register('secrets:status', (p) => this.#onSecretsStatus(p));
@@ -287,7 +286,6 @@ class DefaultRunnerController implements RunnerController {
       this.#queue
     );
     this.#browser = new PwBrowserManager((message, ...meta) => this.#logger.info(message, { args: meta }));
-    this.#license = new LicenseClient({ publicKeyPem: decodePem(process.env.LICENSE_PUBLIC_KEY_PEM), graceDays: 14 });
 
     // Prime the output dir from the stored tenant config, best effort.
     const loaded = this.#loadTenantConfig();
@@ -769,17 +767,6 @@ class DefaultRunnerController implements RunnerController {
     }
 
     return { ok: checks.every((c) => c.ok), checks };
-  }
-
-  #onLicenseStatus(): LicenseStatus {
-    const tokenFile = join(this.#userDataDir, 'license.jwt');
-    let token: string | null = null;
-    try {
-      if (existsSync(tokenFile)) token = readFileSync(tokenFile, 'utf8').trim() || null;
-    } catch {
-      token = null;
-    }
-    return this.#license.validate(token);
   }
 
   #onAuditExport(payload: unknown): { jsonlPath: string; entries: number } {

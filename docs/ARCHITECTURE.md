@@ -16,7 +16,7 @@ by effectful adapters, with security and orchestration layers around it.
 ├──────────────────────────────────────────────────────────────────────────────────┤
 │ src/orchestrator   JobQueue (priority/FIFO, retries, abort) · WorkerPool · RBAC   │
 │ src/security       SecretsStore · PolicyEngine · hash-chained AuditLogger         │
-│ src/platform       Logger · Telemetry · LicenseClient · Updater · CrashReporter   │
+│ src/platform       Logger · Telemetry · Updater · CrashReporter                   │
 ├──────────────────────────────────────────────────────────────────────────────────┤
 │ src/adapters/playwright   PW browser/tab/capture/video · fs storage · node HTTP   │
 ├──────────────────────────────────────────────────────────────────────────────────┤

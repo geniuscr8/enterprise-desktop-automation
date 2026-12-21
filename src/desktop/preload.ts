@@ -7,7 +7,7 @@
  * 'logs:stream') are push-based; subscriptions return unsubscribe functions.
  */
 import { contextBridge, ipcRenderer } from 'electron';
-import type { AutomationApi, LogLine, RunStatusUpdate } from '../shared/ipc';
+import type { AppLocation, AutomationApi, LogLine, RunStatusUpdate } from '../shared/ipc';
 
 type StatusCb = (u: RunStatusUpdate) => void;
 type LogCb = (l: LogLine) => void;
@@ -57,9 +57,14 @@ const api: AutomationApi = {
   openOutputDir: () => ipcRenderer.invoke('shell:openOutputDir'),
   galleryList: (tenantId) => ipcRenderer.invoke('gallery:list', tenantId),
   healthcheck: () => ipcRenderer.invoke('healthcheck'),
-  licenseStatus: () => ipcRenderer.invoke('license:status'),
   auditExport: (sinceIso) => ipcRenderer.invoke('audit:export', { sinceIso: sinceIso ?? null }),
   secretsStatus: (tenantId) => ipcRenderer.invoke('secrets:status', tenantId),
+  secretsSet: (tenantId, key, value) =>
+    ipcRenderer.invoke('secrets:set', { tenantId, key, value }),
+  secretsDelete: (tenantId, key) =>
+    ipcRenderer.invoke('secrets:delete', { tenantId, key }),
+  appInfo: () => ipcRenderer.invoke('app:info'),
+  openLocation: (kind: AppLocation) => ipcRenderer.invoke('app:openLocation', kind),
   onRunStatus: (cb) => {
     statusCbs.add(cb);
     return () => {

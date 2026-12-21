@@ -37,6 +37,17 @@ const CSP = [
   "connect-src 'self'",
 ].join('; ');
 
+// More permissive CSP for development (localhost)
+const CSP_DEV = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-eval' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' 'data:' blob: http://localhost:* ws://localhost:*",
+  "media-src 'self' 'data:' blob:",
+  "connect-src 'self' ws://localhost:* http://localhost:*",
+  "font-src 'self' 'data:'",
+].join('; ');
+
 // Must run before app ready; guarded so bundling/tests never crash on it.
 try {
   protocol.registerSchemesAsPrivileged([
@@ -51,6 +62,18 @@ try {
 
 let controller: RunnerController | null = null;
 let mainWindow: BrowserWindow | null = null;
+
+// Standalone build: use the Playwright browsers bundled next to the app
+// (extraResources -> resources/browsers). A user-provided override wins.
+if (app.isPackaged && !process.env.PLAYWRIGHT_BROWSERS_PATH) {
+  process.env.PLAYWRIGHT_BROWSERS_PATH = join(process.resourcesPath, 'browsers');
+}
+
+// Development flags - must be set before app.whenReady()
+if (process.env.NODE_ENV === 'development' || process.env.ELECTRON_RENDERER_URL) {
+  app.commandLine.appendSwitch('--disable-features', 'NetworkService,VizDisplayCompositor');
+  app.commandLine.appendSwitch('--no-sandbox');
+}
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -130,14 +153,15 @@ function handleArtifactRequest(request: Request): Promise<Response> {
 // ---------------------------------------------------------------------------
 
 function createWindow(): void {
+  const isDev = Boolean(process.env.ELECTRON_RENDERER_URL);
   mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
     webPreferences: {
-      preload: join(__dirname, '../preload/index.js'),
+      preload: join(__dirname, '../preload/preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true,
+      sandbox: !isDev,
       webSecurity: true,
     },
   });
@@ -170,7 +194,10 @@ function hardenSession(): void {
       const fileLike = u.protocol === 'file:' || u.protocol === 'local-artifact:';
       if (devLocal || fileLike) {
         callback({
-          responseHeaders: { ...details.responseHeaders, 'Content-Security-Policy': [CSP] },
+          responseHeaders: {
+            ...details.responseHeaders,
+            'Content-Security-Policy': [devLocal ? CSP_DEV : CSP],
+          },
         });
         return;
       }
@@ -207,6 +234,9 @@ async function bootstrap(): Promise<void> {
     appRoot: join(app.getPath('userData'), '..'),
     userDataDir: app.getPath('userData'),
     logsDir: app.getPath('logs'),
+    appPath: app.getAppPath(),
+    resourcesPath: process.resourcesPath,
+    appVersion: app.getVersion(),
   });
 
   protocol.handle('local-artifact', handleArtifactRequest);

@@ -138,7 +138,6 @@ templates, `updateMethod`, `expectListArray`, `cleanup`), extra `checks[]`,
   states are observable, Stop aborts cooperatively via `AbortSignal`.
 - **Telemetry** — OTLP export of run/job metrics (opt-in endpoint config).
 - **Crash reporter** — strictly opt-in.
-- **License** — 14-day grace period when validation cannot reach the server.
 - **Updates** — staged rollout channels with automatic rollback on failure.
 
 ## Testing

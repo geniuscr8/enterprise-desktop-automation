@@ -1,32 +1,18 @@
 /**
- * DiagnosticsPanel — environment healthcheck, license state, role display,
- * audit-log export and secrets status.
+ * DiagnosticsPanel — environment healthcheck, role display, audit-log
+ * export and secrets status.
  *
  * SECURITY: secrets are rendered as configured/missing chips only — the API
  * returns key NAMES, never values, and this panel must keep it that way.
  */
 import { useEffect, useState } from 'react';
-import type { HealthcheckReport, LicenseStatus, SecretsStatus } from '../../shared/ipc';
+import type { HealthcheckReport, SecretsStatus } from '../../shared/ipc';
 
 interface DiagnosticsPanelProps {
   tenantId: string;
 }
 
 type Feedback = { kind: 'ok' | 'err'; text: string };
-
-const LICENSE_CARD: Record<LicenseStatus['state'], string> = {
-  valid: 'border-green-700 bg-green-900/20',
-  expiring: 'border-amber-600 bg-amber-900/20',
-  expired: 'border-red-700 bg-red-900/20',
-  unlicensed: 'border-red-700 bg-red-900/20',
-};
-
-const LICENSE_TEXT: Record<LicenseStatus['state'], string> = {
-  valid: 'text-green-300',
-  expiring: 'text-amber-300',
-  expired: 'text-red-300',
-  unlicensed: 'text-red-300',
-};
 
 function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -36,7 +22,6 @@ export default function DiagnosticsPanel({ tenantId }: DiagnosticsPanelProps): J
   const [report, setReport] = useState<HealthcheckReport | null>(null);
   const [checking, setChecking] = useState<boolean>(false);
   const [checkError, setCheckError] = useState<string | null>(null);
-  const [license, setLicense] = useState<LicenseStatus | null>(null);
   const [auditNote, setAuditNote] = useState<Feedback | null>(null);
   const [exporting, setExporting] = useState<boolean>(false);
   const [secrets, setSecrets] = useState<SecretsStatus | null>(null);
@@ -45,12 +30,6 @@ export default function DiagnosticsPanel({ tenantId }: DiagnosticsPanelProps): J
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      try {
-        const lic = await window.automationAPI.licenseStatus();
-        if (!cancelled) setLicense(lic);
-      } catch {
-        if (!cancelled) setLicense(null);
-      }
       try {
         const s = await window.automationAPI.secretsStatus(tenantId);
         if (!cancelled) setSecrets(s);
@@ -137,39 +116,6 @@ export default function DiagnosticsPanel({ tenantId }: DiagnosticsPanelProps): J
           <p className="mt-3 text-sm text-slate-500">
             Run a healthcheck to verify the Playwright environment.
           </p>
-        )}
-      </section>
-
-      {/* License */}
-      <section
-        className={`rounded-xl border p-5 ${license ? LICENSE_CARD[license.state] : 'border-slate-700 bg-slate-800'}`}
-      >
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">License</h2>
-        {license ? (
-          <dl className="mt-3 space-y-1.5 text-sm">
-            <div className="flex gap-2">
-              <dt className="w-32 shrink-0 text-slate-400">State</dt>
-              <dd className={`font-semibold ${LICENSE_TEXT[license.state]}`}>{license.state}</dd>
-            </div>
-            <div className="flex gap-2">
-              <dt className="w-32 shrink-0 text-slate-400">Licensee</dt>
-              <dd className="text-slate-200">{license.licensee ?? '—'}</dd>
-            </div>
-            <div className="flex gap-2">
-              <dt className="w-32 shrink-0 text-slate-400">Expires</dt>
-              <dd className="text-slate-200">
-                {license.expiresAt ? new Date(license.expiresAt).toLocaleString() : '—'}
-              </dd>
-            </div>
-            <div className="flex gap-2">
-              <dt className="w-32 shrink-0 text-slate-400">Grace days left</dt>
-              <dd className="text-slate-200">
-                {typeof license.graceDaysLeft === 'number' ? license.graceDaysLeft : '—'}
-              </dd>
-            </div>
-          </dl>
-        ) : (
-          <p className="mt-3 text-sm text-slate-500">License status unavailable.</p>
         )}
       </section>
 

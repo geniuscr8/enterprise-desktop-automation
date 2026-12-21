@@ -21,7 +21,6 @@ export const PERMISSIONS = [
   'secrets.write',
   'audit.export',
   'policy.manage',
-  'license.view',
   'healthcheck.run',
   'gallery.read',
 ] as const;
@@ -39,10 +38,9 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'config.revert',
     'healthcheck.run',
     'gallery.read',
-    'license.view',
     'secrets.read-status',
   ],
-  Viewer: ['config.read', 'gallery.read', 'license.view', 'secrets.read-status'],
+  Viewer: ['config.read', 'gallery.read', 'secrets.read-status'],
 };
 
 /** Whether `role` holds `permission`. */

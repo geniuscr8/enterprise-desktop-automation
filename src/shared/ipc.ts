@@ -20,10 +20,13 @@ export type IpcChannel =
   | 'shell:openOutputDir'
   | 'gallery:list'
   | 'healthcheck'
-  | 'license:status'
   | 'audit:export'
   | 'logs:subscribe'
-  | 'secrets:status';
+  | 'secrets:status'
+  | 'secrets:set'
+  | 'secrets:delete'
+  | 'app:info'
+  | 'app:openLocation';
 
 export interface RunStartRequest {
   mode: 'screenshots' | 'videos' | 'api';
@@ -67,17 +70,35 @@ export interface HealthcheckReport {
   }>;
 }
 
-export interface LicenseStatus {
-  state: 'valid' | 'expiring' | 'expired' | 'unlicensed';
-  licensee?: string;
-  expiresAt?: string;
-  graceDaysLeft?: number;
-}
-
 export interface SecretsStatus {
   tenantId: string;
   configured: string[];
   missing: string[];
+}
+
+export type AppLocation = 'config' | 'logs' | 'output';
+
+export interface BrowserInfo {
+  /** How the runtime resolves a browser executable. */
+  source: 'bundled' | 'configured' | 'channel' | 'unknown';
+  /** Absolute executable path when known. */
+  path?: string;
+  /** Human-readable explanation for the setup screen. */
+  detail: string;
+  ready: boolean;
+}
+
+export interface AppInfo {
+  version: string;
+  platform: string;
+  appPath: string;
+  userDataDir: string;
+  configDir: string;
+  logsDir: string;
+  outputDir: string | null;
+  browser: BrowserInfo;
+  /** Config + browser + vault + writable output are all present. */
+  offlineReady: boolean;
 }
 
 export interface AutomationApi {
@@ -95,9 +116,14 @@ export interface AutomationApi {
   openOutputDir(): Promise<void>;
   galleryList(tenantId: string): Promise<{ runs: Array<{ dir: string; galleryHtmlPath?: string; apiReportPath?: string; videos: string[]; screenshots: string[]; startedAt?: string }> }>;
   healthcheck(): Promise<HealthcheckReport>;
-  licenseStatus(): Promise<LicenseStatus>;
   auditExport(sinceIso?: string): Promise<{ jsonlPath: string; entries: number }>;
   secretsStatus(tenantId: string): Promise<SecretsStatus>;
+  /** Values cross the bridge once and are encrypted at rest in the main process. */
+  secretsSet(tenantId: string, key: string, value: string): Promise<{ ok: true; key: string }>;
+  secretsDelete(tenantId: string, key: string): Promise<{ ok: true; key: string }>;
+  appInfo(): Promise<AppInfo>;
+  /** Opens only a known app-managed folder in the OS file manager. */
+  openLocation(kind: AppLocation): Promise<void>;
   onRunStatus(cb: (u: RunStatusUpdate) => void): () => void;
   onLogLine(cb: (l: LogLine) => void): () => void;
 }

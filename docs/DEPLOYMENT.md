@@ -49,7 +49,6 @@ distribution.
 | `PW_EXPECTED_BROWSER_SHA256` | browser adapter | Optional checksum pin for the browser binary |
 | `PW_RECORD_VIDEO` | browser adapter | Force video recording |
 | `BASE_URL` | config normalization | Override the configured base URL |
-| `LICENSE_PUBLIC_KEY_PEM` | license client | Public key used to verify license tokens |
 | `AUTOMATION_TELEMETRY_ENDPOINT` | telemetry | Opt-in telemetry endpoint |
 
 Credentials (`ADMIN_EMAIL`, `ADMIN_PASSWORD`, …) are **not** read from the
