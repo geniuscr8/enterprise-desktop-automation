@@ -154,7 +154,6 @@ function handleArtifactRequest(request: Request): Promise<Response> {
 // ---------------------------------------------------------------------------
 
 function createWindow(): void {
-  const isDev = Boolean(process.env.ELECTRON_RENDERER_URL);
   mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
@@ -162,7 +161,7 @@ function createWindow(): void {
       preload: join(__dirname, '../preload/preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: !isDev,
+      sandbox: true,
       webSecurity: true,
     },
   });

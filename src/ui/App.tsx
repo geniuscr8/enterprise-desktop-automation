@@ -109,11 +109,21 @@ export default function App(): JSX.Element {
           ))}
         </nav>
       </header>
+      {/* Persistent tabs: every panel stays mounted; only visibility toggles,
+          so in-progress edits, logs and viewers survive tab switches. */}
       <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-6">
-        {activeTab === 'runner' && <RunDashboard logs={logs} statuses={statuses} />}
-        {activeTab === 'config' && <ConfigEditor tenantId={tenantId} />}
-        {activeTab === 'gallery' && <GalleryViewer tenantId={tenantId} />}
-        {activeTab === 'diagnostics' && <DiagnosticsPanel tenantId={tenantId} />}
+        <div hidden={activeTab !== 'runner'}>
+          <RunDashboard logs={logs} statuses={statuses} />
+        </div>
+        <div hidden={activeTab !== 'config'}>
+          <ConfigEditor tenantId={tenantId} />
+        </div>
+        <div hidden={activeTab !== 'gallery'}>
+          <GalleryViewer tenantId={tenantId} />
+        </div>
+        <div hidden={activeTab !== 'diagnostics'}>
+          <DiagnosticsPanel tenantId={tenantId} />
+        </div>
       </main>
     </div>
   );

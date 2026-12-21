@@ -108,14 +108,20 @@ export class PwBrowserManager implements BrowserManager {
   private readonly log: PwLogFn;
   private pw: PlaywrightModule | null = null;
   private browser: Browser | null = null;
+  /** Headless mode of the live browser; null when none is launched. */
+  private launchedHeadless: boolean | null = null;
 
   constructor(log: PwLogFn = defaultLog) {
     this.log = log;
   }
 
-  /** Launch (or reuse) the browser process. Idempotent. */
+  /** Launch (or reuse) the browser process. Idempotent for the same mode. */
   async launch(opts: LaunchOptions): Promise<void> {
-    if (this.browser) return;
+    if (this.browser) {
+      if (this.launchedHeadless === opts.headless) return;
+      // Mode changed (e.g. pre-warmed headless, now a headed run): relaunch.
+      await this.close();
+    }
     this.pw = await loadPlaywright();
 
     // Executable precedence: explicit option > PW_EXECUTABLE_PATH > CHROME_PATH.
@@ -146,6 +152,7 @@ export class PwBrowserManager implements BrowserManager {
       const detail = err instanceof Error ? err.message : String(err);
       throw new Error(`Failed to launch Chromium browser: ${detail}`);
     }
+    this.launchedHeadless = opts.headless;
     const how = exe ? `executable ${exe}` : useChannel ? `channel ${useChannel}` : 'bundled chromium';
     this.log(`[pw] browser launched (headless=${opts.headless}, ${how})`);
   }
@@ -204,6 +211,7 @@ export class PwBrowserManager implements BrowserManager {
   async close(): Promise<void> {
     const browser = this.browser;
     this.browser = null;
+    this.launchedHeadless = null;
     if (browser) {
       try {
         await browser.close();

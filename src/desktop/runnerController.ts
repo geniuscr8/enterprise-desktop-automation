@@ -9,8 +9,8 @@
  * Every handler catches its own errors and resolves with a structured
  * `{ error }` payload instead of rejecting across the bridge.
  */
-import { ipcMain, safeStorage, shell } from 'electron';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { ipcMain, safeStorage } from 'electron';
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { extname, join, resolve as resolvePath } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { Dirent } from 'node:fs';
@@ -36,7 +36,7 @@ import type { CaptureDriver, RunnerContext, StorageDriver } from '../core/driver
 import { runApiCrud } from '../core/apiCrudRunner';
 import { runScreenshots } from '../core/screenshotRunner';
 import { runVideos } from '../core/videoRecorder';
-import type { AppInfo, AppLocation, BrowserInfo, ConfigVersionInfo, HealthcheckReport, IpcChannel } from '../shared/ipc';
+import type { ConfigVersionInfo, HealthcheckReport, IpcChannel } from '../shared/ipc';
 import type { RunStartRequest, RunStatusUpdate, SecretsStatus } from '../shared/ipc';
 
 /** The controller's public surface used by main.ts. */
@@ -287,10 +287,29 @@ class DefaultRunnerController implements RunnerController {
     );
     this.#browser = new PwBrowserManager((message, ...meta) => this.#logger.info(message, { args: meta }));
 
+    // Pre-warm the browser process so the first run starts without paying
+    // launch cost. Sessions stay per-run (fresh BrowserContext) to preserve
+    // isolation between runs.
+    void this.#warmBrowser();
+
     // Prime the output dir from the stored tenant config, best effort.
     const loaded = this.#loadTenantConfig();
     if (loaded) {
       this.#currentOutputDir = resolvePath(loaded.configDir, loaded.config.outputDir ?? 'screenshots');
+    }
+  }
+
+  /** Launch the browser ahead of the first run (fire-and-forget, idempotent). */
+  async #warmBrowser(): Promise<void> {
+    const browser = this.#browser;
+    if (!browser) return;
+    try {
+      const executablePath = process.env.PW_EXECUTABLE_PATH ?? process.env.CHROME_PATH;
+      await browser.launch({ headless: true, executablePath: executablePath || undefined });
+      this.#logger.info('[browser] pre-warmed at startup');
+    } catch (err) {
+      // A failed warm-up must never block the app; the next run retries.
+      this.#logger.warn('[browser] pre-warm failed', { error: messageOf(err) });
     }
   }
 
