@@ -10,3 +10,4 @@ test-results/
 config/tenants/*/config.json
 config/tenants/*/versions/
 audit/*.jsonl
+promo/demo-appdata/

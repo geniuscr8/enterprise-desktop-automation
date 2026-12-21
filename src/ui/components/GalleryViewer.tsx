@@ -25,11 +25,20 @@ const INNER_TABS: ReadonlyArray<{ id: InnerTab; label: string }> = [
   { id: 'screenshots', label: 'Screenshots' },
 ];
 
-/** Build a local-artifact:// URL for a path relative to the run directory. */
+/** Build a local-artifact:// URL for a path relative to the run directory.
+ *  The main process serves roots by basename, so the host is the run dir's
+ *  basename and the path is the forward-slashed relative artifact path. */
 function artifactUrl(runDir: string, relative?: string): string {
-  const base = runDir.endsWith('/') ? runDir.slice(0, -1) : runDir;
-  const rel = relative ? `/${relative.replace(/^\/+/, '')}` : '';
-  return `local-artifact://${base}${rel}`;
+  const base = runDir.replace(/[\\/]+$/, '');
+  const rootLabel = base.split(/[\\/]/).pop() ?? base;
+  const rel = relative
+    ? `/${relative
+        .replace(/^\/+/, '')
+        .split(/[\\/]/)
+        .map(encodeURIComponent)
+        .join('/')}`
+    : '';
+  return `local-artifact://${encodeURIComponent(rootLabel)}${rel}`;
 }
 
 function fileName(p: string): string {

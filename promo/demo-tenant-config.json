@@ -1,0 +1,31 @@
+{
+  "tenantId": "default",
+  "projectName": "Acme Storefront QA",
+  "baseUrl": "https://staging.acme-store.example",
+  "outputDir": "screenshots",
+  "pageDelayMs": 250,
+  "groups": {
+    "storefront": {
+      "routes": [
+        { "name": "home", "path": "/" },
+        { "name": "product-listing", "path": "/products" },
+        { "name": "product-detail", "path": "/products/42" },
+        { "name": "cart", "path": "/cart" }
+      ]
+    },
+    "account": {
+      "auth": { "loginPath": "/login", "emailEnv": "USER_EMAIL", "passwordEnv": "USER_PASSWORD" },
+      "routes": [
+        { "name": "profile", "path": "/account/profile" },
+        { "name": "orders", "path": "/account/orders" }
+      ]
+    },
+    "checkout": {
+      "video": true,
+      "routes": [
+        { "name": "checkout", "path": "/checkout" },
+        { "name": "confirmation", "path": "/checkout/confirmation" }
+      ]
+    }
+  }
+}

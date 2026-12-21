@@ -34,6 +34,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' local-artifact: data:",
   "media-src 'self' local-artifact:",
+  "frame-src 'self' local-artifact:",
   "connect-src 'self'",
 ].join('; ');
 
@@ -230,10 +231,17 @@ async function bootstrap(): Promise<void> {
   });
   hardenSession();
 
+  // Portable/testing override: AUTOMATION_USER_DATA_DIR keeps app data
+  // (config, vault, audit, logs) in a caller-chosen directory.
+  const userDataDir = process.env.AUTOMATION_USER_DATA_DIR?.trim() || app.getPath('userData');
+  const logsDir = process.env.AUTOMATION_USER_DATA_DIR?.trim()
+    ? join(userDataDir, 'logs')
+    : app.getPath('logs');
+
   controller = createRunnerController({
-    appRoot: join(app.getPath('userData'), '..'),
-    userDataDir: app.getPath('userData'),
-    logsDir: app.getPath('logs'),
+    appRoot: join(userDataDir, '..'),
+    userDataDir,
+    logsDir,
     appPath: app.getAppPath(),
     resourcesPath: process.resourcesPath,
     appVersion: app.getVersion(),
